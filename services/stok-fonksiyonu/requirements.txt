@@ -1,0 +1,4 @@
+# Azure Functions Python çalışanı platform tarafından yönetilir; azure-functions-worker EKLEMEYİN.
+azure-functions
+# Functions OpenTelemetry modunda Application Insights'a gönderim için
+azure-monitor-opentelemetry
