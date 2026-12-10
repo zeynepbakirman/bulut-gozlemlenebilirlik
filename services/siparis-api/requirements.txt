@@ -1,0 +1,9 @@
+# siparis-api (Azure App Service - Linux, Python 3.12)
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+gunicorn>=22.0
+requests>=2.32
+# Azure Monitor OpenTelemetry Distro: FastAPI, requests ve logging'i otomatik enstrümante eder
+azure-monitor-opentelemetry>=1.6
+# Yerel geliştirmede Jaeger'a göndermek için (isteğe bağlı)
+opentelemetry-exporter-otlp-proto-http>=1.27
