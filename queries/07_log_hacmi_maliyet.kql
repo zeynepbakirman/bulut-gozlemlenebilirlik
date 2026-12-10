@@ -1,0 +1,10 @@
+// Faturalanan log hacmi: tablo bazında, günlük (log saklama maliyet analizi için girdi)
+Usage
+| where TimeGenerated > ago(7d)
+| where IsBillable == true
+| summarize GB = round(sum(Quantity) / 1024, 4) by DataType, Gun = bin(TimeGenerated, 1d)
+| order by Gun desc, GB desc
+
+// Ortalama günlük toplam GB:
+// Usage | where TimeGenerated > ago(7d) and IsBillable
+// | summarize GB = sum(Quantity) / 1024 by bin(TimeGenerated, 1d) | summarize OrtalamaGunlukGB = avg(GB)

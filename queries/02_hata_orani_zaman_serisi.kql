@@ -1,0 +1,6 @@
+// Dakika bazında hata oranı (%) - servis başına çizgi grafik
+AppRequests
+| where TimeGenerated > ago(3h)
+| summarize HataOraniYuzde = round(100.0 * countif(Success == false) / count(), 2)
+    by AppRoleName, bin(TimeGenerated, 1m)
+| render timechart

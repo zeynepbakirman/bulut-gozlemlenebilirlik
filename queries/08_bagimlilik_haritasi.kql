@@ -1,0 +1,8 @@
+// Servisler arası çağrı haritası (Application Map'in KQL karşılığı)
+AppDependencies
+| where TimeGenerated > ago(1h)
+| summarize Cagri = count(), Hatali = countif(Success == false),
+            P95Ms = round(percentile(DurationMs, 95), 1)
+    by Kaynak = AppRoleName, Hedef = Target, Tip = DependencyType
+| extend HataOraniYuzde = round(100.0 * Hatali / Cagri, 2)
+| order by Cagri desc

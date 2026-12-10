@@ -1,0 +1,13 @@
+// Servis bazında istek sayısı, hata oranı ve gecikme (son 1 saat)
+// Çalıştırma: Azure Portal > Log Analytics çalışma alanı > Logs
+AppRequests
+| where TimeGenerated > ago(1h)
+| summarize Istek = count(),
+            Hatali = countif(Success == false),
+            OrtalamaMs = round(avg(DurationMs), 1),
+            P50Ms = round(percentile(DurationMs, 50), 1),
+            P95Ms = round(percentile(DurationMs, 95), 1),
+            P99Ms = round(percentile(DurationMs, 99), 1)
+    by Servis = AppRoleName
+| extend HataOraniYuzde = round(100.0 * Hatali / Istek, 2)
+| order by Servis asc

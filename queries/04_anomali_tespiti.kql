@@ -1,0 +1,9 @@
+// Başarısız istek sayısında anomali tespiti (uyarı kuralının kullandığı mantık)
+// series_decompose_anomalies: seriyi mevsimsellik + trend + artık olarak ayrıştırır,
+// artık değeri eşik (2.5) dışında kalan noktaları anomali (+1 / -1) işaretler.
+AppRequests
+| where TimeGenerated > ago(6h)
+| make-series Hatali = countif(Success == false) default = 0
+    on TimeGenerated from ago(6h) to now() step 5m
+| extend (Anomali, Skor, Beklenen) = series_decompose_anomalies(Hatali, 2.5, -1, 'linefit')
+| render anomalychart with (anomalycolumns = Anomali, title = "Başarısız isteklerde anomali")

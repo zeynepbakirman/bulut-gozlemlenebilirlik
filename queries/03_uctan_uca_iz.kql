@@ -1,0 +1,16 @@
+// Tek bir isteğin üç servisteki yolculuğu (dağıtık iz).
+// OperationId = W3C trace-id. Web arayüzündeki "iz_kimligi" değerini yapıştırın
+// veya boş bırakıp en son başarısız siparişin izini getirin.
+let izKimligi = "";
+let hedefIz = iif(isempty(izKimligi),
+    toscalar(AppRequests | where AppRoleName == "siparis-api" and Name has "siparis" and Success == false
+             | top 1 by TimeGenerated desc | project OperationId),
+    izKimligi);
+union
+    (AppRequests     | extend Tur = "istek",      Ayrinti = Name,   Sonuc = ResultCode),
+    (AppDependencies | extend Tur = "bağımlılık", Ayrinti = strcat(Name, " -> ", Target), Sonuc = ResultCode),
+    (AppTraces       | extend Tur = "log",        Ayrinti = Message, Sonuc = tostring(SeverityLevel)),
+    (AppExceptions   | extend Tur = "istisna",    Ayrinti = strcat(ExceptionType, ": ", OuterMessage), Sonuc = "")
+| where OperationId == hedefIz
+| project TimeGenerated, Servis = AppRoleName, Tur, Ayrinti, Sonuc, SureMs = DurationMs, Id, ParentId
+| order by TimeGenerated asc

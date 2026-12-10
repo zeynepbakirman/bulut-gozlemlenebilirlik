@@ -1,0 +1,11 @@
+// Kaynak kullanımı: OpenTelemetry performans sayaçları (CPU, bellek)
+AppPerformanceCounters
+| where TimeGenerated > ago(1h)
+| where Name has "Processor Time" or Name has "Private Bytes" or Name has "Available Bytes"
+| summarize Deger = avg(Value) by AppRoleName, Name, bin(TimeGenerated, 1m)
+| render timechart
+
+// Platform metrikleri (App Service / Functions tanılama ayarlarından):
+// AzureMetrics
+// | where TimeGenerated > ago(1h)
+// | summarize avg(Average) by Resource, MetricName, bin(TimeGenerated, 5m)

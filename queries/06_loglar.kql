@@ -1,0 +1,14 @@
+// Tüm servislerin uygulama logları tek yerde (merkezi log)
+AppTraces
+| where TimeGenerated > ago(1h)
+| extend SiparisId = tostring(Properties.siparis_id)
+| project TimeGenerated, Servis = AppRoleName, Seviye = SeverityLevel, Message, SiparisId, OperationId
+| order by TimeGenerated desc
+| take 200
+
+// Konteynerin stdout logları (Container Apps):
+// ContainerAppConsoleLogs_CL | project TimeGenerated, ContainerAppName_s, Log_s | take 100
+// App Service HTTP erişim logları:
+// AppServiceHTTPLogs | project TimeGenerated, CsMethod, CsUriStem, ScStatus, TimeTaken | take 100
+// Functions host logları:
+// FunctionAppLogs | project TimeGenerated, FunctionName, Level, Message | take 100
