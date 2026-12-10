@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "onek": { "value": "gozlem" },
+    "alarmEposta": { "value": "ornek@ogrenci.edu.tr" },
+    "odemeImaji": { "value": "ghcr.io/KULLANICI_ADI/bulut-gozlemlenebilirlik/odeme-servisi:latest" },
+    "logSaklamaGun": { "value": 30 },
+    "gunlukLogKotasiGb": { "value": "0.5" },
+    "temelHataOrani": { "value": "0.01" },
+    "appServiceSku": { "value": "F1" }
+  }
+}
