@@ -1,0 +1,290 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# Merkezi Gözlemlenebilirlik Panosu\nsiparis-api (App Service) → stok-fonksiyonu (Azure Functions) → odeme-servisi (Container Apps). Tüm veriler tek bir Log Analytics çalışma alanından KQL ile okunur."
+      },
+      "name": "baslik"
+    },
+    {
+      "type": 9,
+      "name": "parametreler",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "zaman-araligi",
+            "version": "KqlParameterItem/1.0",
+            "name": "ZamanAraligi",
+            "label": "Zaman aralığı",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 3600000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| summarize Istek = count(), Hatali = countif(Success == false), OrtalamaMs = round(avg(DurationMs), 1),\n            P95Ms = round(percentile(DurationMs, 95), 1) by Servis = AppRoleName\n| extend HataOraniYuzde = round(100.0 * Hatali / Istek, 2)\n| project Servis, Istek, Hatali, HataOraniYuzde, OrtalamaMs, P95Ms\n| order by Servis asc",
+        "size": 0,
+        "title": "Servis özeti",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "table"
+      },
+      "name": "ozet"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| summarize HataOraniYuzde = round(100.0 * countif(Success == false) / count(), 2) by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "Hata oranı (%) - servis bazında",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "hata-orani"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| summarize Istek = count() by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "İstek sayısı - servis bazında",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "istek-sayisi"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| summarize P95 = percentile(DurationMs, 95) by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "Gecikme P95 (ms) - servis bazında",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "gecikme-p95"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| summarize P50 = percentile(DurationMs, 50) by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "Gecikme P50 (ms) - servis bazında",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "gecikme-p50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppRequests\n| make-series Hatali = countif(Success == false) default = 0 on TimeGenerated step 5m\n| extend (Anomali, Skor, Beklenen) = series_decompose_anomalies(Hatali, 2.5, -1, 'linefit')\n| extend AnomaliNoktasi = series_multiply(Hatali, series_greater(Anomali, 0))\n| project TimeGenerated, Hatali, Beklenen, AnomaliNoktasi\n| render timechart",
+        "size": 0,
+        "title": "Anomali tespiti: başarısız istekler (gerçek vs beklenen)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "name": "anomali"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppPerformanceCounters\n| where Name has \"Processor Time\"\n| summarize Deger = avg(Value) by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "Kaynak kullanımı: işlemci (%)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "cpu"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppPerformanceCounters\n| where Name has \"Private Bytes\" or Name has \"Working Set\"\n| summarize BellekMB = avg(Value) / 1048576 by AppRoleName, bin(TimeGenerated, 1m)\n| render timechart",
+        "size": 0,
+        "title": "Kaynak kullanımı: bellek (MB)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "timechart",
+        "customWidth": "50"
+      },
+      "name": "bellek"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AzureMetrics\n| where MetricName in (\"CpuTime\", \"MemoryWorkingSet\", \"Http5xx\", \"FunctionExecutionCount\", \"OnDemandFunctionExecutionCount\")\n| summarize Deger = avg(Average) by Kaynak = Resource, MetricName, bin(TimeGenerated, 5m)\n| summarize Son = arg_max(TimeGenerated, Deger), Ortalama = round(avg(Deger), 2) by Kaynak, MetricName",
+        "size": 0,
+        "title": "Platform metrikleri (App Service + Functions)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "table"
+      },
+      "name": "platform-metrikleri"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppDependencies\n| summarize Cagri = count(), Hatali = countif(Success == false), P95Ms = round(percentile(DurationMs, 95), 1)\n    by Kaynak = AppRoleName, Hedef = Target, Tip = DependencyType\n| order by Cagri desc",
+        "size": 0,
+        "title": "Servisler arası bağımlılık çağrıları",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "table"
+      },
+      "name": "bagimliliklar"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppExceptions\n| project TimeGenerated, Servis = AppRoleName, Tur = ExceptionType, Mesaj = OuterMessage, OperationId\n| order by TimeGenerated desc\n| take 50",
+        "size": 0,
+        "title": "Son hatalar (exceptions)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "table"
+      },
+      "name": "istisnalar"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "ContainerAppConsoleLogs_CL\n| project TimeGenerated, Uygulama = ContainerAppName_s, Log = Log_s\n| order by TimeGenerated desc\n| take 50",
+        "size": 0,
+        "title": "Konteyner konsol logları (Container Apps)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "table"
+      },
+      "name": "konteyner-loglari"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "Usage\n| where IsBillable == true\n| summarize MB = round(sum(Quantity), 2) by DataType\n| order by MB desc",
+        "size": 0,
+        "title": "Log alım hacmi (MB) - tablo bazında (maliyet)",
+        "timeContextFromParameter": "ZamanAraligi",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__CALISMA_ALANI_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "name": "log-hacmi"
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__CALISMA_ALANI_ID__"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
