@@ -1,0 +1,5 @@
+# odeme-servisi (Azure Container Apps - Docker konteyneri)
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+azure-monitor-opentelemetry>=1.6
+opentelemetry-exporter-otlp-proto-http>=1.27
