@@ -1,0 +1,384 @@
+# Bulut Tabanlı Merkezi Log ve Gözlemlenebilirlik Sistemi
+
+**Ders:** Bulut Bilişim · **Proje no:** 18 · **Kategori:** DevOps · **Bulut:** Microsoft Azure (Azure for Students)
+
+> Üç farklı Azure servisinde (App Service, Azure Functions, Container Apps) çalışan bir sipariş uygulamasının **logları, metrikleri ve istek izleri** OpenTelemetry ile Azure Monitor'de (Application Insights + Log Analytics) toplanır. Bir isteğin servisler arasındaki yolculuğu uçtan uca izlenir. Anormal hata artışları anomali tespiti ile yakalanır ve e-posta uyarısına dönüşür.
+
+| Teslim | Konum |
+|---|---|
+| Kaynak kod | [`services/`](services/) |
+| Altyapı kodu (IaC, Bicep) | [`infra/`](infra/) |
+| Mimari diyagram | [`docs/mimari.svg`](docs/mimari.svg) |
+| KQL sorguları | [`queries/`](queries/) |
+| Kurulum / temizlik betikleri | [`scripts/`](scripts/) |
+| Demo video senaryosu | [`docs/demo-video-senaryosu.md`](docs/demo-video-senaryosu.md) |
+| Ekran görüntüleri | [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) |
+
+---
+
+## İçindekiler
+
+1. [Amaç](#1-amaç)
+2. [Mimari](#2-mimari)
+3. [Kullanılan bulut servisleri](#3-kullanılan-bulut-servisleri)
+4. [Uygulama ve enstrümantasyon](#4-uygulama-ve-enstrümantasyon)
+5. [Dağıtık iz (distributed tracing)](#5-dağıtık-iz-distributed-tracing)
+6. [Pano, KQL sorguları ve anomali tespiti](#6-pano-kql-sorguları-ve-anomali-tespiti)
+7. [Kurulum](#7-kurulum)
+8. [Sonuçlar](#8-sonuçlar)
+9. [Maliyet ve log saklama analizi](#9-maliyet-ve-log-saklama-analizi)
+10. [Güvenlik](#10-güvenlik)
+11. [Kaynakların temizlenmesi](#11-kaynakların-temizlenmesi)
+12. [Sınırlamalar ve geliştirme fikirleri](#12-sınırlamalar-ve-geliştirme-fikirleri)
+13. [Ekler: konsol ekran görüntüleri ve harcama özeti](#13-ekler-konsol-ekran-görüntüleri-ve-harcama-özeti)
+14. [Yapay zekâ kullanım beyanı](#14-yapay-zekâ-kullanım-beyanı)
+
+---
+
+## 1. Amaç
+
+Modern uygulamalar tek bir sunucuda değil, farklı türdeki bulut servislerine dağılmış şekilde çalışır. Bir kullanıcı isteği bir web servisinden girip bir sunucusuz fonksiyona ve bir konteynere uğrayabilir. Bir sorun olduğunda her servisin logunu ayrı ayrı açmak hem yavaştır hem de sorunun **hangi serviste** başladığını göstermez.
+
+Bu projenin amaçları:
+
+- Farklı bulut servislerinde çalışan bileşenlerin **log, metrik ve izlerini tek bir merkezde** toplamak (merkezi log),
+- Bir isteğin servisler arasındaki yolculuğunu **uçtan uca izlemek** (distributed tracing),
+- Hata oranı, gecikme ve kaynak kullanımını **tek bir panoda** göstermek,
+- Kasıtlı oluşturulan bir **hata artışını anomali tespiti ile otomatik yakalayıp e-posta ile uyarmak**,
+- **Log saklama süresinin maliyete etkisini** analiz etmek.
+
+Gözlemlenebilirliğin üç temel sinyali bu projede şöyle karşılanır:
+
+| Sinyal | Ne sorusuna cevap verir? | Projede nerede? |
+|---|---|---|
+| **Log** | Ne oldu? | `logging` → AppTraces / AppExceptions, konteyner ve App Service platform logları |
+| **Metrik** | Ne kadar / ne sıklıkla? | İstek sayısı, hata oranı, gecikme, CPU/bellek, özel `siparis_sayisi` metriği |
+| **İz (trace)** | Nerede ve hangi sırayla? | W3C `traceparent` ile 3 servis arasında tek trace-id, Application Map |
+
+## 2. Mimari
+
+![Mimari diyagram](docs/mimari.svg)
+
+```mermaid
+flowchart LR
+    K[Kullanıcı / trafik_uretici.py] -->|POST /api/siparis| A[siparis-api<br/>App Service]
+    A -->|GET /api/stok<br/>traceparent| F[stok-fonksiyonu<br/>Azure Functions]
+    A -->|POST /odeme<br/>traceparent| C[odeme-servisi<br/>Container Apps]
+    A -.OpenTelemetry.-> AI[(Application Insights)]
+    F -.OpenTelemetry.-> AI
+    C -.OpenTelemetry.-> AI
+    AI --> LA[(Log Analytics<br/>KQL)]
+    A -.Diagnostic Settings.-> LA
+    F -.Diagnostic Settings.-> LA
+    C -.Konsol logları.-> LA
+    LA --> W[Workbook panosu]
+    LA --> U{Uyarı kuralları<br/>anomali tespiti}
+    AI --> U
+    U --> AG[Action Group] --> E[E-posta]
+```
+
+**İstek akışı:** Kullanıcı `siparis-api`'ye sipariş gönderir → API önce **stok fonksiyonunu** çağırır → stok varsa **ödeme konteynerini** çağırır → sonucu döndürür.
+
+**Telemetri akışı:** Üç servis de OpenTelemetry ile enstrümante edilmiştir. İzler, metrikler ve loglar Azure Monitor OpenTelemetry Distro ile **aynı Application Insights** kaynağına gönderilir. Application Insights *workspace tabanlı* olduğu için tüm veriler **tek bir Log Analytics çalışma alanında** (merkezi log deposu) saklanır. Ayrıca App Service HTTP logları, Functions host logları ve konteyner stdout logları da *Diagnostic Settings* / Container Apps log entegrasyonu ile aynı çalışma alanına gider.
+
+**Uyarı akışı:** Uyarı kuralları Log Analytics sorgularını ve Application Insights metriklerini değerlendirir. Kural tetiklenince **Action Group** e-posta gönderir.
+
+## 3. Kullanılan bulut servisleri
+
+| Servis | Rolü | Neden seçildi? | Plan / maliyet |
+|---|---|---|---|
+| **Azure App Service** (Linux) | `siparis-api` web servisi | Klasik PaaS web servisi örneği; kod yükle-çalıştır | F1 (ücretsiz) |
+| **Azure Functions** (Flex Consumption) | `stok-fonksiyonu` bulut fonksiyonu | Sunucusuz (serverless), istek yokken ücret yok | Aylık ücretsiz kota içinde |
+| **Azure Container Apps** | `odeme-servisi` konteyneri | Yönetilen konteyner, 0 replikaya ölçeklenir | Aylık ücretsiz kota içinde |
+| **Application Insights** | APM: izler, Application Map, Live Metrics, Akıllı Algılama | Dağıtık iz görselleştirme ve ML tabanlı hata anomalisi | Veri Log Analytics'ten ücretlenir |
+| **Log Analytics** | Merkezi log deposu, KQL sorguları | Tüm sinyaller tek yerde, güçlü sorgu dili | İlk 5 GB/ay ücretsiz |
+| **Azure Monitor Alerts** | Anomali ve eşik uyarıları | Akıllı algılama, dinamik eşik, KQL anomali fonksiyonları | Log uyarısı ~1,5 $/ay |
+| **Action Groups** | E-posta bildirimi | Uyarıları kişilere yönlendirme | 1.000 e-posta/ay ücretsiz |
+| **Azure Workbooks** | Pano | KQL tabanlı, kodla (IaC) oluşturulabilen pano | Ücretsiz |
+| **Cost Management** | Bütçe uyarısı | Maliyet sürprizlerine karşı | Ücretsiz |
+| **Azure Storage** | Function App kod paketi ve durum | Flex Consumption gereksinimi | Kuruşlar |
+| GitHub Actions + **GHCR** | CI: test + konteyner imajı | Ücretsiz konteyner kayıt deposu (ACR ücretini önler) | Ücretsiz |
+
+**Neden Azure?** Azure for Students hesabı kredi kartı gerektirmeden kredi sağlar; Application Insights'ın *Application Map* ve *uçtan uca işlem* ekranları dağıtık izi en kolay gösteren araçlardandır. AWS karşılıkları: App Service ↔ Elastic Beanstalk, Functions ↔ Lambda, Container Apps ↔ ECS Fargate, Application Insights ↔ X-Ray, Log Analytics ↔ CloudWatch Logs, Action Group ↔ SNS.
+
+## 4. Uygulama ve enstrümantasyon
+
+Senaryo basit bir e-ticaret siparişidir. Her servis Python ile yazılmıştır:
+
+| Servis | Dosya | Uç noktalar |
+|---|---|---|
+| siparis-api | [`services/siparis-api/app.py`](services/siparis-api/app.py) | `GET /` (demo arayüzü), `POST /api/siparis`, `GET /api/urunler`, `GET /saglik` |
+| stok-fonksiyonu | [`services/stok-fonksiyonu/function_app.py`](services/stok-fonksiyonu/function_app.py) | `GET /api/stok?urun_id=&adet=` |
+| odeme-servisi | [`services/odeme-servisi/main.py`](services/odeme-servisi/main.py) | `POST /odeme`, `GET /saglik` |
+
+**OpenTelemetry kurulumu** ([`telemetry.py`](services/siparis-api/telemetry.py)):
+
+```python
+if os.getenv("APPLICATIONINSIGHTS_CONNECTION_STRING"):
+    from azure.monitor.opentelemetry import configure_azure_monitor
+    configure_azure_monitor(logger_name="gozlem", enable_live_metrics=True)
+```
+
+Bu tek çağrı FastAPI'ye gelen istekleri (*request*), `requests` ile yapılan giden çağrıları (*dependency*), Python `logging` kayıtlarını (*trace/log*) ve performans sayaçlarını otomatik toplar. `OTEL_SERVICE_NAME` ortam değişkeni Application Insights'ta `cloud_RoleName` / `AppRoleName` olur. Uygulama Haritası'ndaki kutu adları buradan gelir.
+
+Azure Functions tarafında kod değişikliği gerekmez. [`host.json`](services/stok-fonksiyonu/host.json) içindeki `"telemetryMode": "OpenTelemetry"` ve `PYTHON_APPLICATIONINSIGHTS_ENABLE_TELEMETRY=true` uygulama ayarı yeterlidir.
+
+**Özel telemetri:**
+- Span öznitelikleri: `siparis.id`, `siparis.urun_id`, `odeme.tutar`, `hata.enjeksiyonu`
+- Özel spanlar: `stok-kontrolu`, `odeme-al`, `banka-provizyon`
+- Özel metrikler: `siparis_sayisi` (sonuca göre), `siparis_islem_suresi_ms`, `odeme_tutari_tl`
+- Yapılandırılmış loglar: `extra={"siparis_id": ...}` → AppTraces `Properties.siparis_id`
+
+**Hata enjeksiyonu:** `X-Hata-Enjeksiyonu` HTTP başlığı alt servislere aynen iletilir:
+
+| Değer | Etki |
+|---|---|
+| `api` | siparis-api istisna fırlatır (HTTP 500) |
+| `stok` | stok-fonksiyonu istisna fırlatır → API 502 döner |
+| `odeme` | odeme-servisi istisna fırlatır → API 502 döner |
+| `yavas` | ödeme 2–4 sn gecikir (gecikme anomalisi) |
+| `cpu` | ödeme servisinde ~300 ms CPU yükü |
+
+Ayrıca `TEMEL_HATA_ORANI=0.01` ile gerçekçi bir **%1 taban hata oranı** vardır. Anomali modeli "normal"i bu taban üzerinden öğrenir.
+
+## 5. Dağıtık iz (distributed tracing)
+
+1. Kullanıcının isteği `siparis-api`'ye gelir. OpenTelemetry yeni bir **trace-id** üretir.
+2. API `requests.get(...)` ile stok fonksiyonunu çağırdığında enstrümantasyon isteğe otomatik olarak W3C başlığını ekler:
+   `traceparent: 00-<trace-id>-<parent-span-id>-01`
+3. Functions host'u ve odeme-servisindeki FastAPI bu başlığı okur ve kendi spanlarını **aynı trace-id** altında oluşturur.
+4. Application Insights'ta trace-id = **Operation ID** olur. *Transaction search → End-to-end transaction details* ekranı üç servisi tek bir zaman çizelgesinde gösterir. Application Map servisleri ve aralarındaki çağrıları (hata oranı ve gecikmeyle) çizer.
+
+API yanıtındaki `iz_kimligi` alanı bu trace-id'dir. [`queries/03_uctan_uca_iz.kql`](queries/03_uctan_uca_iz.kql) sorgusuna yapıştırılarak isteğin üç servisteki tüm kayıtları (istek, bağımlılık, log, istisna) sırasıyla listelenir.
+
+> Yerel doğrulama: Üç servis yerelde çalıştırılıp OTLP ile toplandığında bir siparişin `siparis-api`, `stok-fonksiyonu` ve `odeme-servisi` spanlarının **aynı trace-id**'yi taşıdığı, hata enjeksiyonunda ise hatanın `banka-provizyon` → `POST /odeme` → `odeme-al` → `POST /api/siparis` zinciri boyunca yukarı taşındığı görülmüştür.
+
+## 6. Pano, KQL sorguları ve anomali tespiti
+
+### 6.1 Pano (Azure Workbook)
+
+[`infra/modules/pano.json`](infra/modules/pano.json) Bicep ile otomatik oluşturulur (*Portal → Monitor → Workbooks → "Merkezi Gözlemlenebilirlik Panosu"*). İçeriği:
+
+- Servis özeti tablosu (istek, hata, hata %, ortalama ve P95 gecikme)
+- Servis bazında **hata oranı** ve **istek sayısı** zaman grafikleri
+- **Gecikme** P50 / P95 grafikleri
+- **Anomali grafiği:** gerçek hata sayısı, beklenen değer ve anomali noktaları
+- **Kaynak kullanımı:** CPU ve bellek (OpenTelemetry performans sayaçları) ile App Service/Functions platform metrikleri
+- Servisler arası bağımlılık tablosu, son istisnalar, konteyner logları
+- Tablo bazında **log hacmi** (maliyet takibi)
+
+### 6.2 KQL sorguları
+
+| Dosya | Açıklama |
+|---|---|
+| [`01_servis_ozeti.kql`](queries/01_servis_ozeti.kql) | Servis başına istek, hata %, P50/P95/P99 |
+| [`02_hata_orani_zaman_serisi.kql`](queries/02_hata_orani_zaman_serisi.kql) | Dakikalık hata oranı grafiği |
+| [`03_uctan_uca_iz.kql`](queries/03_uctan_uca_iz.kql) | Tek isteğin 3 servisteki yolculuğu |
+| [`04_anomali_tespiti.kql`](queries/04_anomali_tespiti.kql) | `series_decompose_anomalies` + anomali grafiği |
+| [`05_kaynak_kullanimi.kql`](queries/05_kaynak_kullanimi.kql) | CPU / bellek |
+| [`06_loglar.kql`](queries/06_loglar.kql) | Tüm servislerin logları tek yerde |
+| [`07_log_hacmi_maliyet.kql`](queries/07_log_hacmi_maliyet.kql) | Faturalanan log hacmi |
+| [`08_bagimlilik_haritasi.kql`](queries/08_bagimlilik_haritasi.kql) | Application Map'in KQL karşılığı |
+
+### 6.3 Anomali tespiti ve uyarılar
+
+Uyarılar [`infra/modules/uyarilar.bicep`](infra/modules/uyarilar.bicep) ile kod olarak tanımlanır ve hepsi aynı **Action Group**'a (e-posta) bağlıdır:
+
+| # | Kural | Yöntem | Not |
+|---|---|---|---|
+| A | **Failure Anomalies** (Akıllı Algılama) | Application Insights'ın ML modeli, başarısız istek oranındaki olağan dışı artışı bulur | Modelin öğrenmesi için birkaç gün trafik gerekebilir |
+| B | **KQL anomali uyarısı** | Son 3 saatin 5 dakikalık hata serisinde `series_decompose_anomalies` (eşik 2,5) | Her 5 dk değerlendirilir, ön öğrenme gerektirmez, **demonun ana kuralı** |
+| C | **Dinamik eşikli metrik uyarısı** | Azure Monitor'ün `requests/failed` metriği için geçmişten öğrendiği eşik | Orta hassasiyet, 2/2 periyot |
+| D | Yedek statik eşik | 5 dk içinde hata oranı > %20 (en az 20 istek) | Modeller öğrenme aşamasındayken bile çalışır |
+
+`series_decompose_anomalies` zaman serisini **mevsimsellik + trend + artık** bileşenlerine ayırır. Artık değeri, Tukey çit testine göre 2,5 eşiğinin dışında kalan noktalar anomali (+1 artış, −1 düşüş) olarak işaretlenir. Kural yalnızca **son 15 dakikadaki pozitif anomalileri** ve en az 5 hatalı isteği dikkate alır. Bu, tek tük hatalarda gereksiz uyarıyı önler.
+
+### 6.4 Hata artışı demosu
+
+```bash
+# 30 dk normal trafik -> 10 dk %50 hata -> 10 dk normal trafik
+python3 scripts/trafik_uretici.py --url https://<web-app>.azurewebsites.net --senaryo demo
+```
+
+## 7. Kurulum
+
+### 7.1 Ön koşullar
+
+- Azure for Students aboneliği (https://azure.microsoft.com/free/students)
+- GitHub hesabı (kod + GitHub Actions + GHCR)
+- Kurulum için **Azure Cloud Shell (Bash)** önerilir: `az`, Bicep, `git`, `zip`, `python3` hazır gelir.
+
+### 7.2 Adımlar
+
+1. **Depoyu GitHub'a gönderin.** `main` dalına her push'ta [`ci.yml`](.github/workflows/ci.yml) testleri çalıştırır ve `odeme-servisi` imajını `ghcr.io/<kullanici>/<depo>/odeme-servisi:latest` olarak yayınlar.
+2. **İmajı herkese açık yapın:** GitHub → profil → *Packages* → `odeme-servisi` → *Package settings* → *Change visibility* → **Public**. Container Apps imajı kimlik bilgisi olmadan çekebilsin diye bu adım gerekir.
+3. **Bölge seçimi:** Öğrenci aboneliklerinde izin verilen bölgeler kısıtlı olabilir. İzinli bölgeler şöyle görülür:
+   ```bash
+   az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o tsv
+   ```
+   Varsayılan bölge `swedencentral`'dır. Gerekirse `export KONUM=<bolge>` ile değiştirin (Flex Consumption'ın o bölgede olması gerekir).
+4. **Cloud Shell'de kurulum:**
+   ```bash
+   git clone https://github.com/<kullanici>/bulut-gozlemlenebilirlik.git
+   cd bulut-gozlemlenebilirlik
+   export ALARM_EPOSTA="ornek@ogrenci.edu.tr"
+   export ODEME_IMAJI="ghcr.io/<kullanici>/bulut-gozlemlenebilirlik/odeme-servisi:latest"
+   ./scripts/deploy.sh
+   ```
+   Betik sırasıyla kaynak sağlayıcılarını kaydeder, Bicep ile altyapıyı kurar, fonksiyon ve web kodunu yükler, fonksiyon anahtarını API'ye tanıtır ve bir duman testi yapar.
+5. **Bütçe uyarısı:**
+   ```bash
+   az deployment sub create -l swedencentral -f infra/butce.bicep -p alarmEposta="$ALARM_EPOSTA" aylikTutar=10
+   ```
+   Öğrenci aboneliği bu API'yi desteklemezse portaldan oluşturun: *Cost Management → Budgets → Add* → 10 USD, %50/%80 gerçekleşen ve %100 tahmini eşik uyarıları.
+6. **Action Group e-postasını onaylayın:** Azure'dan gelen "You've been added to an Azure Monitor action group" e-postasını kontrol edin.
+7. **Trafik üretin:** `python3 scripts/trafik_uretici.py --url <webAppUrl> --senaryo demo`
+
+### 7.3 Yerel geliştirme ve testler
+
+```bash
+# Birim testleri (her servis kendi klasöründe)
+cd services/siparis-api && pip install -r requirements-dev.txt && pytest -q
+
+# Yerel çalıştırma + Jaeger ile iz görüntüleme
+docker compose up --build              # http://localhost:8000, Jaeger: http://localhost:16686
+cd services/stok-fonksiyonu && func start   # Azure Functions Core Tools ile
+```
+
+Bağlantı dizesi yokken kod otomatik olarak yerel moda geçer. İzler OTLP ile Jaeger'a gider, kodda değişiklik gerekmez.
+
+## 8. Sonuçlar
+
+> Bu bölüm sistem Azure'da çalıştırıldıktan sonra gerçek ölçümlerle doldurulacaktır. Tablo ve grafikler workbook ve [`queries/`](queries/) sorgularından alınır.
+
+### 8.1 Normal trafik (ısınma evresi, ~2 istek/sn)
+
+| Servis | İstek | Hata % | Ortalama (ms) | P95 (ms) |
+|---|---|---|---|---|
+| siparis-api | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
+| stok-fonksiyonu | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
+| odeme-servisi | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
+
+### 8.2 Hata patlaması (%50 hata enjeksiyonu)
+
+| Ölçüt | Değer |
+|---|---|
+| Patlama başlangıcı (trafik üreticisi saati) | _ölçülecek_ |
+| KQL anomali uyarısının tetiklenme zamanı | _ölçülecek_ |
+| E-postanın gelme zamanı | _ölçülecek_ |
+| **Tespit süresi** (başlangıç → e-posta) | _ölçülecek_ (beklenen: 5–15 dk; veri alım gecikmesi + 5 dk değerlendirme aralığı) |
+| Tetiklenen diğer kurallar | _ölçülecek_ |
+
+### 8.3 Dağıtık iz ve soğuk başlatma gözlemleri
+
+- Uçtan uca işlem ekranında bir siparişin 3 servisteki süre dağılımı: _ekran görüntüsü_
+- Container Apps 0 replikadan ilk istekte soğuk başlatma süresi ve Functions Flex soğuk başlatma süresi: _ölçülecek_
+
+## 9. Maliyet ve log saklama analizi
+
+### 9.1 Proje maliyeti (tahmini)
+
+Fiyatlar Azure Retail Prices API'den alınmıştır (Sweden Central, USD, Aralık 2026).
+
+| Kalem | Kullanım | Tahmini aylık |
+|---|---|---|
+| App Service F1 | 1 uygulama | 0 $ |
+| Functions Flex Consumption | ücretsiz kota içinde | ~0 $ |
+| Container Apps (tüketim) | 0 replikaya ölçekleniyor, ücretsiz kota içinde | ~0 $ |
+| Log Analytics alımı | < 5 GB/ay (ilk 5 GB ücretsiz; sonrası 2,99 $/GB) | 0 $ |
+| Log saklama | 30 gün (31 gün ücretsiz) | 0 $ |
+| Log uyarı kuralları | 2 kural × 5 dk sıklık (1,50 $/kural/ay) | ~3,00 $ |
+| Metrik uyarısı (dinamik eşik) | 1 zaman serisi (ilk 10 ücretsiz) | ~0,10 $ |
+| Akıllı algılama, Action Group e-posta | 1.000 e-posta/ay ücretsiz | 0 $ |
+| Storage (fonksiyon paketi) | birkaç MB | < 0,10 $ |
+| **Toplam** | | **≈ 3–4 $/ay** (yalnızca açık kalınan günler kadar) |
+
+Maliyet güvenlikleri: Log Analytics'te **günlük 0,5 GB alım üst sınırı**, aboneliğe **10 $ bütçe uyarısı**, Container Apps'in **0 replikaya** inmesi, proje bitince [`temizlik.sh`](scripts/temizlik.sh).
+
+### 9.2 Log saklama süresinin maliyete etkisi
+
+Log maliyeti iki kalemden oluşur:
+
+1. **Alım (ingestion):** GB başına bir kez ödenir (2,99 $/GB, ilk 5 GB/ay ücretsiz). Saklama süresinden **bağımsızdır**.
+2. **Saklama (retention):** İlk 31 gün ücretsizdir (Application Insights verisi için 90 gün). Sonrası etkileşimli katmanda 0,13 $/GB/ay, uzun süreli (arşiv) katmanda 0,0258 $/GB/ay. Sabit günlük hacimde depolanan veri `günlük_GB × (saklama_günü − ücretsiz_gün)` olduğundan maliyet saklama süresiyle **doğrusal** artar.
+
+[`scripts/log_saklama_maliyeti.py`](scripts/log_saklama_maliyeti.py) ile hesaplanan örnekler (aylık, USD):
+
+**Bu proje (≈ 0,05 GB/gün):**
+
+| Saklama | Alım | Saklama | Toplam |
+|---|---|---|---|
+| 30 gün | 0,00 | 0,00 | **0,00** |
+| 90 gün | 0,00 | 0,38 | **0,38** |
+| 365 gün | 0,00 | 2,17 | **2,17** |
+| 730 gün | 0,00 | 4,54 | **4,54** |
+
+**Orta ölçekli bir sistem (2 GB/gün):**
+
+| Saklama | Etkileşimli katman | Uzun süreli (arşiv) katman |
+|---|---|---|
+| 30 gün | 166,84 | 166,84 |
+| 90 gün | 182,18 | 169,89 |
+| 365 gün | 253,68 | 184,08 |
+| 730 gün | 348,58 | 202,91 |
+
+**Çıkarımlar:**
+- Küçük hacimde (bu proje) saklama süresi neredeyse hiç maliyet oluşturmaz. Asıl kalem **alımdır** ve ilk 5 GB ücretsiz olduğu için sıfırdır.
+- 2 GB/gün hacimde 30 → 365 gün saklamaya geçmek aylık maliyeti **%52** artırır. Eski logları arşiv katmanına taşımak bu artışı **%10**'a düşürür.
+- Maliyeti düşürmenin en etkili yolu **daha az log almaktır:** örnekleme (sampling), DEBUG loglarını kapatma, sadece gereken tabloları toplama, sık sorgulanmayan tablolar için *Basic Logs* (0,645 $/GB).
+- Öneri: operasyonel loglar 30 gün etkileşimli, denetim/uyum gerektirenler uzun süreli arşivde tutulmalı.
+
+Gerçek günlük hacim [`07_log_hacmi_maliyet.kql`](queries/07_log_hacmi_maliyet.kql) ile ölçülüp betiğe `--gunluk-gb` olarak verilir.
+
+## 10. Güvenlik
+
+- **Yönetilen kimlik:** Function App, depolama hesabına anahtarsız erişir (`allowSharedKeyAccess: false` + RBAC rolleri).
+- **Fonksiyon anahtarı:** `stok-fonksiyonu` `AuthLevel.FUNCTION` ile korunur. Anahtarı yalnızca `siparis-api` bilir (uygulama ayarı).
+- **Gizli değerler:** Application Insights bağlantı dizesi Container Apps'te *secret* olarak saklanır. Depoda hiçbir gizli değer yoktur.
+- **Taşıma güvenliği:** Tüm uç noktalar yalnızca HTTPS, en az TLS 1.2, FTP kapalı.
+- **Konteyner:** root olmayan kullanıcı ile çalışır, `python:3.12-slim` taban imaj.
+- **Log erişimi:** Çalışma alanında kaynak bazlı erişim (`enableLogAccessUsingOnlyResourcePermissions`).
+
+## 11. Kaynakların temizlenmesi
+
+Proje değerlendirmesi bitince **tüm kaynaklar silinmelidir:**
+
+```bash
+./scripts/temizlik.sh
+```
+
+Betik silinecek kaynakları listeler ve onay ister. Log Analytics çalışma alanını kalıcı olarak (`--force`) siler, kaynak grubunu siler ve isteğe bağlı olarak bütçeyi kaldırır. Portal karşılığı: *Resource groups → rg-gozlemlenebilirlik → Delete resource group*. Son kontrol için `az group list -o table` çalıştırılır ve *Cost Management → Cost analysis*'te birkaç gün sonra yeni harcama oluşmadığı doğrulanır. GHCR imajı ücretsizdir, istenirse GitHub Packages'tan silinebilir.
+
+## 12. Sınırlamalar ve geliştirme fikirleri
+
+- **Akıllı Algılama ve dinamik eşik** geçmiş veriye ihtiyaç duyar. Kısa süreli bir demoda en güvenilir kural KQL anomali kuralıdır (B).
+- App Service F1 planında günlük **60 dakika CPU kotası** ve Always On yoktur. Uzun yük testleri için B1'e geçilebilir (`appServiceSku=B1`, ücretli).
+- Uyarı gecikmesi = telemetri alım gecikmesi (1–3 dk) + değerlendirme aralığı (5 dk).
+- Geliştirme fikirleri: Teams/Slack bildirimi (Logic App veya Teams Workflows webhook), **Azure Monitor Availability (URL ping) testi**, OpenTelemetry Collector ile çoklu hedefe gönderim, örnekleme (sampling) ile maliyet optimizasyonu, GitHub Actions'tan OIDC ile otomatik dağıtım.
+
+## 13. Ekler: konsol ekran görüntüleri ve harcama özeti
+
+Ekran görüntüleri [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) klasörüne eklenecektir (liste ve dosya adları oradaki README'de):
+
+1. Kaynak grubu ve kaynak listesi
+2. Application Map (3 servis + bağımlılıklar)
+3. Uçtan uca işlem (end-to-end transaction) – başarılı ve hatalı sipariş
+4. Workbook panosu (hata oranı, gecikme, kaynak kullanımı, anomali)
+5. Log Analytics'te KQL sorgusu ve anomali grafiği
+6. Tetiklenen uyarı (Alerts) ve gelen e-posta
+7. Live Metrics
+8. Cost Management – bütçe ve maliyet analizi
+9. GitHub Actions başarılı çalıştırma
+
+**Harcama özeti:** _Proje sonunda Cost Management → Cost analysis ekranından kaynak bazında gerçek harcama buraya eklenecektir._
+
+## 14. Yapay zekâ kullanım beyanı
+
+_Bu bölüm öğrenci tarafından kendi kullanımına göre düzenlenmelidir. Taslak:_
+
+Bu projede **Claude (Anthropic)** yapay zekâ asistanı şu kısımlarda kullanılmıştır:
+- Proje iskeletinin, servis kodlarının (Python/FastAPI/Azure Functions), Bicep altyapı kodunun, KQL sorgularının ve betiklerin ilk taslaklarının oluşturulması,
+- Mimari diyagram ve README raporunun taslağının hazırlanması,
+- Azure fiyatlarının ve servis yapılandırmalarının araştırılması.
+
+Azure'a kurulum, test, ölçümlerin alınması, ekran görüntüleri, sonuçların yorumlanması ve demo videosu öğrenci tarafından yapılmıştır. Yapay zekâ tarafından üretilen tüm kod öğrenci tarafından okunmuş, çalıştırılmış ve gerektiğinde düzeltilmiştir.
