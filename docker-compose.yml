@@ -1,0 +1,24 @@
+# Yerel geliştirme: siparis-api + odeme-servisi + Jaeger (iz görüntüleme)
+# Stok fonksiyonu için ayrıca: cd services/stok-fonksiyonu && func start
+#   (Azure Functions Core Tools gerekir; local.settings.json.ornek -> local.settings.json)
+# Çalıştırma: docker compose up --build   ->  http://localhost:8000  ve Jaeger: http://localhost:16686
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports: ["16686:16686", "4318:4318"]
+  odeme-servisi:
+    build: ./services/odeme-servisi
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports: ["8081:8080"]
+  siparis-api:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: ["./services/siparis-api:/app"]
+    command: sh -c "pip install -q -r requirements.txt && uvicorn app:app --host 0.0.0.0 --port 8000"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      ODEME_SERVIS_URL: http://odeme-servisi:8080/odeme
+      STOK_FONKSIYON_URL: http://host.docker.internal:7071/api/stok
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8000:8000"]

@@ -1,0 +1,50 @@
+# Sürekli entegrasyon: her push'ta testler çalışır; main dalında odeme-servisi
+# konteyner imajı derlenip GitHub Container Registry'ye (ghcr.io, ücretsiz) gönderilir.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        servis: [siparis-api, stok-fonksiyonu, odeme-servisi]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.servis }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  imaj:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: İmaj adını belirle (küçük harf)
+        run: echo "IMAJ=ghcr.io/${GITHUB_REPOSITORY,,}/odeme-servisi" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/odeme-servisi
+          push: true
+          tags: |
+            ${{ env.IMAJ }}:latest
+            ${{ env.IMAJ }}:${{ github.sha }}
