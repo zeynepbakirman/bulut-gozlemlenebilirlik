@@ -216,7 +216,7 @@ python3 scripts/trafik_uretici.py --url https://<web-app>.azurewebsites.net --se
    ```bash
    az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o tsv
    ```
-   Varsayılan bölge `swedencentral`'dır. Gerekirse `export KONUM=<bolge>` ile değiştirin (Flex Consumption'ın o bölgede olması gerekir).
+   Varsayılan bölge `switzerlandnorth`'tur (bu projenin öğrenci aboneliğinde izinli 5 bölgeden biri: denmarkeast, uaenorth, switzerlandnorth, austriaeast, belgiumcentral). Gerekirse `export KONUM=<bolge>` ile değiştirin (Flex Consumption'ın o bölgede olması gerekir).
 4. **Cloud Shell'de kurulum:**
    ```bash
    git clone https://github.com/<kullanici>/bulut-gozlemlenebilirlik.git
@@ -228,7 +228,7 @@ python3 scripts/trafik_uretici.py --url https://<web-app>.azurewebsites.net --se
    Betik sırasıyla kaynak sağlayıcılarını kaydeder, Bicep ile altyapıyı kurar, fonksiyon ve web kodunu yükler, fonksiyon anahtarını API'ye tanıtır ve bir duman testi yapar.
 5. **Bütçe uyarısı:**
    ```bash
-   az deployment sub create -l swedencentral -f infra/butce.bicep -p alarmEposta="$ALARM_EPOSTA" aylikTutar=10
+   az deployment sub create -l switzerlandnorth -f infra/butce.bicep -p alarmEposta="$ALARM_EPOSTA" aylikTutar=10
    ```
    Öğrenci aboneliği bu API'yi desteklemezse portaldan oluşturun: *Cost Management → Budgets → Add* → 10 USD, %50/%80 gerçekleşen ve %100 tahmini eşik uyarıları.
 6. **Action Group e-postasını onaylayın:** Azure'dan gelen "You've been added to an Azure Monitor action group" e-postasını kontrol edin.
@@ -278,14 +278,14 @@ Bağlantı dizesi yokken kod otomatik olarak yerel moda geçer. İzler OTLP ile 
 
 ### 9.1 Proje maliyeti (tahmini)
 
-Fiyatlar Azure Retail Prices API'den alınmıştır (Sweden Central, USD, Aralık 2026).
+Fiyatlar Azure Retail Prices API'den alınmıştır (Switzerland North, USD, Aralık 2026).
 
 | Kalem | Kullanım | Tahmini aylık |
 |---|---|---|
 | App Service F1 | 1 uygulama | 0 $ |
 | Functions Flex Consumption | ücretsiz kota içinde | ~0 $ |
 | Container Apps (tüketim) | 0 replikaya ölçekleniyor, ücretsiz kota içinde | ~0 $ |
-| Log Analytics alımı | < 5 GB/ay (ilk 5 GB ücretsiz; sonrası 2,99 $/GB) | 0 $ |
+| Log Analytics alımı | < 5 GB/ay (ilk 5 GB ücretsiz; sonrası 3,289 $/GB) | 0 $ |
 | Log saklama | 30 gün (31 gün ücretsiz) | 0 $ |
 | Log uyarı kuralları | 2 kural × 5 dk sıklık (1,50 $/kural/ay) | ~3,00 $ |
 | Metrik uyarısı (dinamik eşik) | 1 zaman serisi (ilk 10 ücretsiz) | ~0,10 $ |
@@ -299,8 +299,8 @@ Maliyet güvenlikleri: Log Analytics'te **günlük 0,5 GB alım üst sınırı**
 
 Log maliyeti iki kalemden oluşur:
 
-1. **Alım (ingestion):** GB başına bir kez ödenir (2,99 $/GB, ilk 5 GB/ay ücretsiz). Saklama süresinden **bağımsızdır**.
-2. **Saklama (retention):** İlk 31 gün ücretsizdir (Application Insights verisi için 90 gün). Sonrası etkileşimli katmanda 0,13 $/GB/ay, uzun süreli (arşiv) katmanda 0,0258 $/GB/ay. Sabit günlük hacimde depolanan veri `günlük_GB × (saklama_günü − ücretsiz_gün)` olduğundan maliyet saklama süresiyle **doğrusal** artar.
+1. **Alım (ingestion):** GB başına bir kez ödenir (3,289 $/GB, ilk 5 GB/ay ücretsiz). Saklama süresinden **bağımsızdır**.
+2. **Saklama (retention):** İlk 31 gün ücretsizdir (Application Insights verisi için 90 gün). Sonrası etkileşimli katmanda 0,143 $/GB/ay, uzun süreli (arşiv) katmanda 0,027 $/GB/ay. Sabit günlük hacimde depolanan veri `günlük_GB × (saklama_günü − ücretsiz_gün)` olduğundan maliyet saklama süresiyle **doğrusal** artar.
 
 [`scripts/log_saklama_maliyeti.py`](scripts/log_saklama_maliyeti.py) ile hesaplanan örnekler (aylık, USD):
 
@@ -309,23 +309,23 @@ Log maliyeti iki kalemden oluşur:
 | Saklama | Alım | Saklama | Toplam |
 |---|---|---|---|
 | 30 gün | 0,00 | 0,00 | **0,00** |
-| 90 gün | 0,00 | 0,38 | **0,38** |
-| 365 gün | 0,00 | 2,17 | **2,17** |
-| 730 gün | 0,00 | 4,54 | **4,54** |
+| 90 gün | 0,00 | 0,42 | **0,42** |
+| 365 gün | 0,00 | 2,39 | **2,39** |
+| 730 gün | 0,00 | 5,00 | **5,00** |
 
 **Orta ölçekli bir sistem (2 GB/gün):**
 
 | Saklama | Etkileşimli katman | Uzun süreli (arşiv) katman |
 |---|---|---|
-| 30 gün | 166,84 | 166,84 |
-| 90 gün | 182,18 | 169,89 |
-| 365 gün | 253,68 | 184,08 |
-| 730 gün | 348,58 | 202,91 |
+| 30 gün | 183,53 | 183,53 |
+| 90 gün | 200,40 | 186,71 |
+| 365 gün | 279,05 | 201,56 |
+| 730 gün | 383,44 | 221,27 |
 
 **Çıkarımlar:**
 - Küçük hacimde (bu proje) saklama süresi neredeyse hiç maliyet oluşturmaz. Asıl kalem **alımdır** ve ilk 5 GB ücretsiz olduğu için sıfırdır.
 - 2 GB/gün hacimde 30 → 365 gün saklamaya geçmek aylık maliyeti **%52** artırır. Eski logları arşiv katmanına taşımak bu artışı **%10**'a düşürür.
-- Maliyeti düşürmenin en etkili yolu **daha az log almaktır:** örnekleme (sampling), DEBUG loglarını kapatma, sadece gereken tabloları toplama, sık sorgulanmayan tablolar için *Basic Logs* (0,645 $/GB).
+- Maliyeti düşürmenin en etkili yolu **daha az log almaktır:** örnekleme (sampling), DEBUG loglarını kapatma, sadece gereken tabloları toplama, sık sorgulanmayan tablolar için *Basic Logs* (0,675 $/GB).
 - Öneri: operasyonel loglar 30 gün etkileşimli, denetim/uyum gerektirenler uzun süreli arşivde tutulmalı.
 
 Gerçek günlük hacim [`07_log_hacmi_maliyet.kql`](queries/07_log_hacmi_maliyet.kql) ile ölçülüp betiğe `--gunluk-gb` olarak verilir.
