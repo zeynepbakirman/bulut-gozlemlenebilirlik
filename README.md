@@ -273,7 +273,7 @@ Patlama süresince (11:46–11:57) hata oranı: siparis-api %45,7, stok-fonksiyo
 | Patlama başlangıcı | ~11:46 UTC (14:46 TSİ) |
 | KQL anomali uyarısı (`hata-artisi-anomalisi-kql`) | 11:51:26 UTC → **~5,5 dk** |
 | Statik eşik uyarısı (`yuksek-hata-orani-esik`, >%20 / 5 dk) | 11:52:06 UTC → **~6 dk** (11:57'de tekrar) |
-| E-posta | Her iki uyarı da `ag-gozlem-uyari` Action Group'unun e-posta eylemine bağlı; gelen e-postanın saati ve ekran görüntüsü Ek 6'dadır |
+| E-posta | İlk koşuda Action Group e-posta adresi henüz doğrulanmadığı için e-posta gitmedi. Adres doğrulandıktan sonra 12:21 UTC'de başlatılan 10 dakikalık ikinci patlamada KQL anomali uyarısı **12:26:26 UTC**'de (~5 dk) tetiklendi ve 3 uyarı e-postası geldi (Ek 6) |
 | Tetiklenmeyen kurallar | Akıllı algılama (Failure Anomalies) ve dinamik eşik: ikisi de birkaç günlük geçmiş veriyle öğrenir, aynı gün kurulan sistemde tetiklenmemesi beklenen durumdur |
 
 **Yanlış alarm gözlemi:** KQL anomali kuralı 11:31'de de bir kez tetiklendi. Bu anda geçmiş pencere neredeyse boştu (sistem yeni kurulmuştu) ve duman testindeki bilinçli hata enjeksiyonları az sayıdaki istek içinde yüksek oran oluşturdu. Gerçek kullanımda kurala "en az N istek" koşulu eklemek veya ilk saatleri dışlamak bu tür alarmları azaltır.
@@ -376,6 +376,10 @@ Ekran görüntüleri [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) klasö
 4. Workbook panosu (hata oranı, gecikme, kaynak kullanımı, anomali)
 5. Log Analytics'te KQL sorgusu ve anomali grafiği
 6. Tetiklenen uyarı (Alerts) ve gelen e-posta
+
+   ![Uyarı e-postası](docs/ekran-goruntuleri/08-uyari-eposta.png)
+   ![Uyarı e-postasındaki KQL sorgusu ve boyutlar](docs/ekran-goruntuleri/08b-uyari-eposta-sorgu.png)
+
 7. Live Metrics
 8. Cost Management – bütçe ve maliyet analizi
 9. GitHub Actions başarılı çalıştırma

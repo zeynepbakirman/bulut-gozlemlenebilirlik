@@ -11,7 +11,8 @@ Ekran görüntülerini bu klasöre aşağıdaki adlarla ekleyin. README'nin 13. 
 | `05-pano.png` | Monitor → Workbooks → Merkezi Gözlemlenebilirlik Panosu |
 | `06-kql-anomali.png` | Log Analytics → Logs → `queries/04_anomali_tespiti.kql` (anomali grafiği) |
 | `07-uyari-tetiklendi.png` | Monitor → Alerts (Fired) |
-| `08-uyari-eposta.png` | Gelen uyarı e-postası (kişisel bilgileri karartın) |
+| `08-uyari-eposta.png` ✅ | Gelen uyarı e-postası (kişisel bilgileri karartın) |
+| `08b-uyari-eposta-sorgu.png` ✅ | Aynı e-postanın KQL sorgusu ve boyut bölümü |
 | `09-live-metrics.png` | Application Insights → Live metrics (trafik üretilirken) |
 | `10-butce.png` | Cost Management → Budgets |
 | `11-maliyet-analizi.png` | Cost Management → Cost analysis (kaynak bazında) |
