@@ -8,14 +8,14 @@
 #   export ODEME_IMAJI="ghcr.io/<github-kullanici>/bulut-gozlemlenebilirlik/odeme-servisi:latest"
 #   ./scripts/deploy.sh
 #
-# İsteğe bağlı: KAYNAK_GRUBU (vars. rg-gozlemlenebilirlik), KONUM (vars. switzerlandnorth)
+# İsteğe bağlı: KAYNAK_GRUBU (vars. rg-gozlemlenebilirlik), KONUM (vars. austriaeast)
 # =============================================================================
 set -euo pipefail
 
 : "${ALARM_EPOSTA:?ALARM_EPOSTA ortam değişkenini ayarlayın}"
 : "${ODEME_IMAJI:?ODEME_IMAJI ortam değişkenini ayarlayın (GitHub Actions ile üretilen GHCR imajı)}"
 KAYNAK_GRUBU="${KAYNAK_GRUBU:-rg-gozlemlenebilirlik}"
-KONUM="${KONUM:-switzerlandnorth}"
+KONUM="${KONUM:-austriaeast}"
 
 KOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GECICI="$(mktemp -d)"

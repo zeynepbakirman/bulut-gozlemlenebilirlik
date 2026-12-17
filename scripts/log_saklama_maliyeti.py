@@ -2,11 +2,11 @@
 """Log saklama süresinin maliyete etkisi - kısa analiz.
 
 Varsayılan fiyatlar Azure Retail Prices API'den alınmıştır
-(Switzerland North, USD, Aralık 2026; güncel fiyat için Azure fiyat hesaplayıcısına bakın):
-  * Analytics Logs alım       : 3.289 $/GB (ayda ilk 5 GB ücretsiz)
-  * Etkileşimli saklama        : 0.143 $/GB/ay (ilk 31 gün ücretsiz;
+(Austria East, USD, Aralık 2026; arşiv ve Basic Logs fiyatı Sweden Central'dan; güncel fiyat için Azure fiyat hesaplayıcısına bakın):
+  * Analytics Logs alım       : 2.99 $/GB (ayda ilk 5 GB ücretsiz)
+  * Etkileşimli saklama        : 0.13 $/GB/ay (ilk 31 gün ücretsiz;
                                  Application Insights verisi için 90 gün ücretsiz)
-  * Uzun süreli (arşiv) saklama: 0.027 $/GB/ay
+  * Uzun süreli (arşiv) saklama: 0.0258 $/GB/ay
 
 Model: Kararlı durumda (sabit günlük hacim) depolanan veri miktarı
   ücretli_gb = günlük_gb * max(0, saklama_gün - ücretsiz_gün)
@@ -19,10 +19,10 @@ Gerçek günlük hacmi bulmak için queries/07_log_hacmi_maliyet.kql sorgusunu �
 """
 import argparse
 
-ALIM = 3.289
+ALIM = 2.99
 UCRETSIZ_GB_AY = 5.0
-ETKILESIMLI = 0.143
-ARSIV = 0.027
+ETKILESIMLI = 0.13
+ARSIV = 0.0258
 GUN_AY = 30.4
 
 
