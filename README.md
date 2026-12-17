@@ -249,30 +249,40 @@ Bağlantı dizesi yokken kod otomatik olarak yerel moda geçer. İzler OTLP ile 
 
 ## 8. Sonuçlar
 
-> Bu bölüm sistem Azure'da çalıştırıldıktan sonra gerçek ölçümlerle doldurulacaktır. Tablo ve grafikler workbook ve [`queries/`](queries/) sorgularından alınır.
+> Ölçümler 17 Aralık 2026'da Azure'da (austriaeast) yapılan demo koşusundan alınmıştır. Trafik Cloud Shell'den `scripts/trafik_uretici.py --senaryo demo --isinma 1200 --patlama-suresi 600 --toparlanma 600` ile üretildi (~2 istek/sn). Sayılar [`scripts/sonuclari_olc.sh`](scripts/sonuclari_olc.sh) betiğinin ve aynı KQL sorgularının çıktısıdır. Saatler UTC'dir (TSİ = UTC+3).
 
-### 8.1 Normal trafik (ısınma evresi, ~2 istek/sn)
+### 8.1 Normal trafik (ısınma evresi, 11:27–11:45 UTC)
 
-| Servis | İstek | Hata % | Ortalama (ms) | P95 (ms) |
-|---|---|---|---|---|
-| siparis-api | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
-| stok-fonksiyonu | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
-| odeme-servisi | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ | _ölçülecek_ |
+| Servis | İstek | Hata % | Ortalama (ms) | P50 (ms) | P95 (ms) |
+|---|---|---|---|---|---|
+| siparis-api (App Service F1) | 1929 | 2,28 | 615,9 | 265,6 | 2131,5 |
+| stok-fonksiyonu (Functions Flex) | 2111 | 0 | 68,7 | 65,7 | 102,9 |
+| odeme-servisi (Container Apps) | 1898 | 1,05 | 77,7 | 78,7 | 119,0 |
 
-### 8.2 Hata patlaması (%50 hata enjeksiyonu)
+- siparis-api'deki ~%1–2 hata, bilinçli eklenen `TEMEL_HATA_ORANI=0.01` taban hatası ile ödeme servisinin taban hatasının yukarı yayılmasıdır.
+- siparis-api'nin yüksek P95 değeri, ücretsiz F1 planının paylaşımlı CPU'su ve tek gunicorn işçisi nedeniyle isteklerin kuyrukta beklemesinden kaynaklanır; aşağı akış servisleri (stok ~66 ms, ödeme ~79 ms medyan) hızlıdır. Uçtan uca işlem ekranında bu fark açıkça görülür. B1 planına geçmek bu gecikmeyi düşürür ama ücretlidir.
+
+### 8.2 Hata patlaması (%50 hata enjeksiyonu, ~11:46–11:56 UTC)
+
+siparis-api'nin 5 dakikalık hata oranı: 11:40 → %1,3 · **11:45 → %20,8 · 11:50 → %53,0 · 11:55 → %26,9** · 12:00 → %1,9 · 12:05 → %0,8.
+
+Patlama süresince (11:46–11:57) hata oranı: siparis-api %45,7, stok-fonksiyonu %18,0, odeme-servisi %20,5.
 
 | Ölçüt | Değer |
 |---|---|
-| Patlama başlangıcı (trafik üreticisi saati) | _ölçülecek_ |
-| KQL anomali uyarısının tetiklenme zamanı | _ölçülecek_ |
-| E-postanın gelme zamanı | _ölçülecek_ |
-| **Tespit süresi** (başlangıç → e-posta) | _ölçülecek_ (beklenen: 5–15 dk; veri alım gecikmesi + 5 dk değerlendirme aralığı) |
-| Tetiklenen diğer kurallar | _ölçülecek_ |
+| Patlama başlangıcı | ~11:46 UTC (14:46 TSİ) |
+| KQL anomali uyarısı (`hata-artisi-anomalisi-kql`) | 11:51:26 UTC → **~5,5 dk** |
+| Statik eşik uyarısı (`yuksek-hata-orani-esik`, >%20 / 5 dk) | 11:52:06 UTC → **~6 dk** (11:57'de tekrar) |
+X
+| Tetiklenmeyen kurallar | Akıllı algılama (Failure Anomalies) ve dinamik eşik: ikisi de birkaç günlük geçmiş veriyle öğrenir, aynı gün kurulan sistemde tetiklenmemesi beklenen durumdur |
 
-### 8.3 Dağıtık iz ve soğuk başlatma gözlemleri
+**Yanlış alarm gözlemi:** KQL anomali kuralı 11:31'de de bir kez tetiklendi. Bu anda geçmiş pencere neredeyse boştu (sistem yeni kurulmuştu) ve duman testindeki bilinçli hata enjeksiyonları az sayıdaki istek içinde yüksek oran oluşturdu. Gerçek kullanımda kurala "en az N istek" koşulu eklemek veya ilk saatleri dışlamak bu tür alarmları azaltır.
 
-- Uçtan uca işlem ekranında bir siparişin 3 servisteki süre dağılımı: _ekran görüntüsü_
-- Container Apps 0 replikadan ilk istekte soğuk başlatma süresi ve Functions Flex soğuk başlatma süresi: _ölçülecek_
+### 8.3 Dağıtık iz
+
+- Ölçüm penceresindeki 4912 işlemin (OperationId) **3564'ü üç servisin üçünde de** istek kaydı içeriyor; yani W3C `traceparent` App Service → Functions → Container Apps zincirinde korunuyor. Geri kalanlar, stok ya da ödeme adımında hata enjeksiyonuyla erken kesilen veya yalnızca sağlık kontrolü olan isteklerdir.
+- Uçtan uca işlem ekranında bir siparişin 3 servisteki süre dağılımı: Ek 3 ekran görüntüsü.
+- Soğuk başlatma süreleri bu koşuda ayrıca ölçülmedi.
 
 ## 9. Maliyet ve log saklama analizi
 
@@ -370,7 +380,7 @@ Ekran görüntüleri [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) klasö
 8. Cost Management – bütçe ve maliyet analizi
 9. GitHub Actions başarılı çalıştırma
 
-**Harcama özeti:** _Proje sonunda Cost Management → Cost analysis ekranından kaynak bazında gerçek harcama buraya eklenecektir._
+**Harcama özeti:** Tüm kaynaklar Azure for Students aboneliğinde ücretsiz/tüketim katmanlarında çalıştı (App Service F1, Functions Flex ve Container Apps aylık ücretsiz kotaları, Log Analytics ilk 5 GB ücretsiz). Demo koşusunda Log Analytics'e alınan veri megabayt düzeyindedir. Aboneliğe 10 USD aylık bütçe ve %50/%80/%100 e-posta bildirimleri tanımlıdır (`butce-gozlemlenebilirlik`). Cost Management verisi Azure'da yaklaşık 24 saat gecikmeyle oluştuğundan kaynak bazında gerçek harcama Cost analysis ekran görüntüsüyle (Ek 8) eklenecektir.
 
 ## 14. Yapay zekâ kullanım beyanı
 
