@@ -29,7 +29,12 @@ az account show --query "{abonelik:name, id:id}" -o table
 adim "Gerekli kaynak sağlayıcıları kaydediliyor (ilk seferde birkaç dakika sürebilir)"
 for ns in Microsoft.App Microsoft.Web Microsoft.OperationalInsights Microsoft.Insights \
           Microsoft.AlertsManagement Microsoft.Storage Microsoft.Consumption; do
-  az provider register --namespace "$ns" --wait >/dev/null
+  if [ "$(az provider show -n "$ns" --query registrationState -o tsv)" != "Registered" ]; then
+    az provider register --namespace "$ns" >/dev/null
+  fi
+done
+for ns in Microsoft.App Microsoft.Web Microsoft.OperationalInsights Microsoft.Insights; do
+  until [ "$(az provider show -n "$ns" --query registrationState -o tsv)" = "Registered" ]; do sleep 10; done
 done
 
 adim "Kaynak grubu: $KAYNAK_GRUBU ($KONUM)"
