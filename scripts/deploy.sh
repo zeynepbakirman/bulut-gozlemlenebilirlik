@@ -54,11 +54,9 @@ FONKSIYON="$(cikti fonksiyonAdi)"
 ODEME_URL="$(cikti containerAppUrl)"
 
 adim "stok-fonksiyonu kodu yükleniyor ($FONKSIYON)"
-(cd "$KOK/services/stok-fonksiyonu" && zip -qr "$GECICI/stok.zip" . -x '.venv/*' '__pycache__/*' 'tests/*' 'local.settings.json')
-# Rol atamalarının yayılması birkaç dakika sürebilir -> yeniden deneme
+# Flex Consumption için Azure Functions Core Tools (Cloud Shell'de hazır) ile uzaktan derleme
 for deneme in 1 2 3 4 5; do
-  if az functionapp deployment source config-zip -g "$KAYNAK_GRUBU" -n "$FONKSIYON" \
-       --src "$GECICI/stok.zip" --build-remote true -o none; then
+  if (cd "$KOK/services/stok-fonksiyonu" && func azure functionapp publish "$FONKSIYON" --python); then
     break
   fi
   echo "Yükleme başarısız (deneme $deneme/5), 60 sn sonra tekrar denenecek..."; sleep 60
