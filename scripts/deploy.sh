@@ -75,10 +75,17 @@ az webapp config appsettings set -g "$KAYNAK_GRUBU" -n "$WEB_APP" \
 
 adim "siparis-api kodu yükleniyor ($WEB_APP)"
 (cd "$KOK/services/siparis-api" && zip -qr "$GECICI/api.zip" . -x '.venv/*' '__pycache__/*' 'tests/*')
-az webapp deploy -g "$KAYNAK_GRUBU" -n "$WEB_APP" --src-path "$GECICI/api.zip" --type zip -o none
+# F1 planında Oryx derlemesi + ilk açılış birkaç dakika sürebiliyor; senkron
+# yükleme Kudu tarafında HTTP 502 ile kopabildiği için async yükleyip
+# /saglik yanıt verene kadar bekliyoruz.
+az webapp deploy -g "$KAYNAK_GRUBU" -n "$WEB_APP" --src-path "$GECICI/api.zip" --type zip --async true -o none || true
+for i in $(seq 1 40); do
+  kod=$(curl -s -o /dev/null -w '%{http_code}' -m 60 "$WEB_URL/saglik" || true)
+  [ "$kod" = "200" ] && break
+  echo "  web uygulaması henüz hazır değil (HTTP $kod), bekleniyor... ($i/40)"; sleep 20
+done
 
 adim "Duman testi"
-sleep 20
 curl -fsS "$ODEME_URL/saglik" && echo
 curl -fsS "$WEB_URL/saglik" && echo
 curl -fsS -X POST "$WEB_URL/api/siparis" -H 'Content-Type: application/json' -d '{"urun_id":"kitap-001","adet":1}' && echo
