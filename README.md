@@ -405,6 +405,11 @@ Tüm ekran görüntüleri 17 Aralık 2026'da Azure portalından alınmıştır v
 ![Uyarı e-postası](docs/ekran-goruntuleri/08-uyari-eposta.png)
 ![Uyarı e-postasındaki KQL sorgusu ve boyutlar](docs/ekran-goruntuleri/08b-uyari-eposta-sorgu.png)
 
+Patlama bitince uyarı kendiliğinden kapandı ve "Resolved" e-postası geldi (12:42 UTC, stok-fonksiyonu boyutu). Böylece uyarının tetiklenme → çözülme döngüsü tamamlanmış oldu:
+
+![Uyarı çözüldü e-postası](docs/ekran-goruntuleri/08c-uyari-cozuldu-eposta.png)
+![Çözüldü e-postasındaki sorgu ve boyutlar](docs/ekran-goruntuleri/08d-uyari-cozuldu-sorgu.png)
+
 **9. Live Metrics** (trafik üretilirken)
 
 ![Live Metrics](docs/ekran-goruntuleri/09-live-metrics.jpg)
