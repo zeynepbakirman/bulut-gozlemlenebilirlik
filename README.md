@@ -368,23 +368,60 @@ Betik silinecek kaynakları listeler ve onay ister. Log Analytics çalışma ala
 
 ## 13. Ekler: konsol ekran görüntüleri ve harcama özeti
 
-Ekran görüntüleri [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) klasörüne eklenecektir (liste ve dosya adları oradaki README'de):
+Tüm ekran görüntüleri 17 Aralık 2026'da Azure portalından alınmıştır ve [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) klasöründedir. Saatler portalda yerel saattir (TSİ).
 
-1. Kaynak grubu ve kaynak listesi
-2. Application Map (3 servis + bağımlılıklar)
-3. Uçtan uca işlem (end-to-end transaction) – başarılı ve hatalı sipariş
-4. Workbook panosu (hata oranı, gecikme, kaynak kullanımı, anomali)
-5. Log Analytics'te KQL sorgusu ve anomali grafiği
-6. Tetiklenen uyarı (Alerts) ve gelen e-posta
+**1. Kaynak grubu ve kaynak listesi**
 
-   ![Uyarı e-postası](docs/ekran-goruntuleri/08-uyari-eposta.png)
-   ![Uyarı e-postasındaki KQL sorgusu ve boyutlar](docs/ekran-goruntuleri/08b-uyari-eposta-sorgu.png)
+![Kaynak grubu](docs/ekran-goruntuleri/01-kaynak-grubu.jpg)
 
-7. Live Metrics
-8. Cost Management – bütçe ve maliyet analizi
-9. GitHub Actions başarılı çalıştırma
+**2. Application Map: siparis-api → stok-fonksiyonu ve odeme-servisi** (hata patlaması sırasında kırmızı oklar)
 
-**Harcama özeti:** Tüm kaynaklar Azure for Students aboneliğinde ücretsiz/tüketim katmanlarında çalıştı (App Service F1, Functions Flex ve Container Apps aylık ücretsiz kotaları, Log Analytics ilk 5 GB ücretsiz). Demo koşusunda Log Analytics'e alınan veri megabayt düzeyindedir. Aboneliğe 10 USD aylık bütçe ve %50/%80/%100 e-posta bildirimleri tanımlıdır (`butce-gozlemlenebilirlik`). Cost Management verisi Azure'da yaklaşık 24 saat gecikmeyle oluştuğundan kaynak bazında gerçek harcama Cost analysis ekran görüntüsüyle (Ek 8) eklenecektir.
+![Application Map](docs/ekran-goruntuleri/02-application-map.jpg)
+
+**3. Uçtan uca işlem: başarılı sipariş** (App Service → Functions → Container Apps, tek işlem kimliği)
+
+![Başarılı uçtan uca işlem](docs/ekran-goruntuleri/03-uctan-uca-basarili.jpg)
+
+**4. Uçtan uca işlem: hatalı sipariş** (ödeme servisinde `OdemeHatasi`, hata yukarı yayılıyor)
+
+![Hatalı uçtan uca işlem](docs/ekran-goruntuleri/04-uctan-uca-hatali.jpg)
+
+**5. Workbook panosu: hata oranı, istek sayısı ve kaynak kullanımı** (14:46 ve 15:21'deki iki patlama görülüyor)
+
+![Pano: hata oranı](docs/ekran-goruntuleri/05-pano.jpg)
+![Pano: istek sayısı ve gecikme](docs/ekran-goruntuleri/05b-pano-istek-gecikme.jpg)
+![Pano: işlemci kullanımı](docs/ekran-goruntuleri/05c-pano-kaynak-kullanimi.jpg)
+
+**6. Log Analytics'te anomali sorgusu** (`series_decompose_anomalies`, gerçek ve beklenen başarısız istek)
+
+![KQL anomali](docs/ekran-goruntuleri/06-kql-anomali.jpg)
+
+**7. Tetiklenen uyarılar (Azure Monitor → Uyarılar)**
+
+![Tetiklenen uyarılar](docs/ekran-goruntuleri/07-uyari-tetiklendi.jpg)
+
+**8. Gelen uyarı e-postası**
+
+![Uyarı e-postası](docs/ekran-goruntuleri/08-uyari-eposta.png)
+![Uyarı e-postasındaki KQL sorgusu ve boyutlar](docs/ekran-goruntuleri/08b-uyari-eposta-sorgu.png)
+
+**9. Live Metrics** (trafik üretilirken)
+
+![Live Metrics](docs/ekran-goruntuleri/09-live-metrics.jpg)
+
+**10. Bütçe** (aylık 10 USD, harcama 0,00 USD)
+
+![Bütçe](docs/ekran-goruntuleri/10-butce.jpg)
+
+**11. GitHub Actions: başarılı CI çalışmaları**
+
+![GitHub Actions](docs/ekran-goruntuleri/12-github-actions.jpg)
+
+**12. Log Analytics alım hacmi (son 24 saat, tablo bazında)**
+
+![Log hacmi](docs/ekran-goruntuleri/13-log-hacmi.jpg)
+
+**Harcama özeti:** Tüm kaynaklar Azure for Students aboneliğinde ücretsiz veya tüketim katmanlarında çalıştı: App Service F1, Functions Flex ve Container Apps aylık ücretsiz kotaları, Log Analytics'te ilk 5 GB ücretsiz. Bütçe ekranında harcama **0,00 USD** görünüyor. Demo günü Log Analytics'e alınan faturalanabilir veri yaklaşık **170 MB**'tır. En büyük paylar AppTraces (~78 MB) ve AppDependencies (~34 MB) tablolarındadır. Bu, ücretsiz 5 GB kotasının yaklaşık %3'üdür. Aboneliğe 10 USD aylık bütçe ve %50/%80/%100 e-posta bildirimleri tanımlıdır (`butce-gozlemlenebilirlik`). Yeni açılan abonelikte Cost analysis ekranı henüz veri göstermediği için kaynak bazında maliyet grafiği eklenemedi; Azure maliyet verisi yaklaşık 24 saat gecikmeyle oluşur.
 
 ## 14. Yapay zekâ kullanım beyanı
 
