@@ -418,6 +418,10 @@ Patlama bitince uyarı kendiliğinden kapandı ve "Resolved" e-postası geldi (1
 
 ![Bütçe](docs/ekran-goruntuleri/10-butce.jpg)
 
+**10b. Maliyet analizi** (22 Aralık 2026, aralık ayı birikmiş maliyet, 10 USD bütçe çizgisiyle)
+
+![Maliyet analizi](docs/ekran-goruntuleri/11-maliyet-analizi.jpg)
+
 **11. GitHub Actions: başarılı CI çalışmaları**
 
 ![GitHub Actions](docs/ekran-goruntuleri/12-github-actions.jpg)
@@ -426,7 +430,18 @@ Patlama bitince uyarı kendiliğinden kapandı ve "Resolved" e-postası geldi (1
 
 ![Log hacmi](docs/ekran-goruntuleri/13-log-hacmi.jpg)
 
-**Harcama özeti:** Tüm kaynaklar Azure for Students aboneliğinde ücretsiz veya tüketim katmanlarında çalıştı: App Service F1, Functions Flex ve Container Apps aylık ücretsiz kotaları, Log Analytics'te ilk 5 GB ücretsiz. Bütçe ekranında harcama **0,00 USD** görünüyor. Demo günü Log Analytics'e alınan faturalanabilir veri yaklaşık **170 MB**'tır. En büyük paylar AppTraces (~78 MB) ve AppDependencies (~34 MB) tablolarındadır. Bu, ücretsiz 5 GB kotasının yaklaşık %3'üdür. Aboneliğe 10 USD aylık bütçe ve %50/%80/%100 e-posta bildirimleri tanımlıdır (`butce-gozlemlenebilirlik`). Yeni açılan abonelikte Cost analysis ekranı henüz veri göstermediği için kaynak bazında maliyet grafiği eklenemedi; Azure maliyet verisi yaklaşık 24 saat gecikmeyle oluşur.
+**Harcama özeti:** Tüm kaynaklar Azure for Students aboneliğinde ücretsiz veya tüketim katmanlarında çalıştı: App Service F1, Functions Flex ve Container Apps aylık ücretsiz kotaları, Log Analytics'te ilk 5 GB ücretsiz. Cost analysis ekranına göre 17–22 Aralık arasındaki **gerçek toplam harcama 0,98 USD**'dir (22 Aralık itibarıyla, öğrenci kredisinden düşülür):
+
+| Servis | Maliyet (USD) |
+|---|---|
+| Azure Monitor | 0,51 |
+| Functions (Flex Consumption) | 0,46 |
+| Storage | <0,01 |
+| Azure App Service (F1) | 0,00 |
+| Bandwidth | 0,00 |
+| **Toplam** | **0,98** |
+
+Harcamanın 0,96 USD'si Austria East bölgesinde, tamamı `rg-gozlemlenebilirlik` kaynak grubundadır. Demo günü Log Analytics'e alınan faturalanabilir veri yaklaşık **170 MB**'tır (en büyük paylar AppTraces ~78 MB ve AppDependencies ~34 MB), yani ücretsiz 5 GB kotasının yaklaşık %3'ü. Bu nedenle Azure Monitor maliyetinin büyük kısmının log alımından değil, 5 dakikada bir çalışan log tabanlı uyarı kurallarından geldiği düşünülmektedir. Yaklaşık 6 günde 0,98 USD, ayda 4–5 USD'ye karşılık gelir; bu, 9. bölümdeki 3–4 USD/ay tahminiyle aynı büyüklüktedir. Aboneliğe 10 USD aylık bütçe ve %50/%80/%100 e-posta bildirimleri tanımlıdır (`butce-gozlemlenebilirlik`); harcama bütçenin yaklaşık %10'unda kaldı. Kaynaklar açık kaldıkça bu tutar küçük miktarlarda artmaya devam eder, bu yüzden değerlendirme sonrası `scripts/temizlik.sh` ile silinmelidir.
 
 ## 14. Yapay zekâ kullanım beyanı
 

@@ -15,7 +15,7 @@ Ekran görüntüleri 17 Aralık 2026'da alındı. Ana README'nin 13. bölümü h
 | `08c-uyari-cozuldu-eposta.png`, `08d-…` | Uyarı çözüldü e-postası (Resolved) |
 | `09-live-metrics.jpg` | Canlı ölçümler |
 | `10-butce.jpg` | Cost Management → Bütçeler |
+| `11-maliyet-analizi.jpg` | Cost Management → Maliyet analizi (22 Aralık, 0,98 USD) |
 | `12-github-actions.jpg` | Başarılı CI çalışmaları |
 | `13-log-hacmi.jpg` | Tablo bazında Log Analytics alım hacmi |
 
-`11-maliyet-analizi` henüz yok: yeni abonelikte Cost analysis ekranı veri göstermiyor (yaklaşık 24 saat gecikme).
