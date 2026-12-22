@@ -446,11 +446,24 @@ Harcamanın 0,96 USD'si Austria East bölgesinde, tamamı `rg-gozlemlenebilirlik
 
 ## 14. Yapay zekâ kullanım beyanı
 
-_Bu bölüm öğrenci tarafından kendi kullanımına göre düzenlenmelidir. Taslak:_
+Bu projede **Claude (Anthropic)** yapay zekâ asistanı kullanılmıştır. Claude, Claude Code ortamında ve tarayıcı eklentisi üzerinden öğrencinin oturum açtığı Azure portalında ve GitHub hesabında çalışmıştır. Kullanım kapsamı aşağıdadır.
 
-Bu projede **Claude (Anthropic)** yapay zekâ asistanı şu kısımlarda kullanılmıştır:
-- Proje iskeletinin, servis kodlarının (Python/FastAPI/Azure Functions), Bicep altyapı kodunun, KQL sorgularının ve betiklerin ilk taslaklarının oluşturulması,
-- Mimari diyagram ve README raporunun taslağının hazırlanması,
-- Azure fiyatlarının ve servis yapılandırmalarının araştırılması.
+**Claude'un yaptığı işler**
 
-Azure'a kurulum, test, ölçümlerin alınması, ekran görüntüleri, sonuçların yorumlanması ve demo videosu öğrenci tarafından yapılmıştır. Yapay zekâ tarafından üretilen tüm kod öğrenci tarafından okunmuş, çalıştırılmış ve gerektiğinde düzeltilmiştir.
+- Tüm kaynak kod: üç servisin Python kodu (FastAPI web servisi, Azure Functions, Container Apps ödeme servisi) ve OpenTelemetry enstrümantasyonu.
+- Bicep altyapı kodu, KQL sorguları, kurulum, trafik üretme, ölçüm ve temizlik betikleri, GitHub Actions CI tanımı.
+- Mimari diyagram ile bu README raporunun ve maliyet analizinin yazılması.
+- Azure'a kurulum: kaynakların Cloud Shell'den oluşturulması, uyarı kuralları, Action Group ve bütçe tanımı, kurulum hatalarının giderilmesi.
+- Test ve demo trafiğinin çalıştırılması, ölçümlerin alınması ve sonuçların yorumlanması.
+- Konsol ekran görüntülerinin çoğunun alınması.
+- Commit'lerin öğrencinin GitHub hesabına gönderilmesi.
+- Demo videosu için anlatım senaryosunun hazırlanması ve kayıt sırasında gösterilecek sayfaların açılması.
+
+**Öğrencinin yaptığı işler**
+
+- Proje konusunun seçilmesi, ders gereksinimlerinin iletilmesi ve çalışmanın yönlendirilmesi.
+- GitHub deposunun ve Azure for Students hesabının oluşturulması. Tüm oturum açma, parola ve doğrulama adımları.
+- Deponun ve konteyner imajının herkese açık olmasına onay verilmesi.
+- Uyarı e-posta adresinin doğrulanması, uyarı e-postalarının alınıp ekran görüntülerinin çekilmesi.
+- Demo videosunun kaydedilmesi ve kendi sesiyle anlatılması.
+- Proje kodunun okunması ve öğrencinin kendisi tarafından çalıştırılıp denenmesi.
