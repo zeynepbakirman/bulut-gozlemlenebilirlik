@@ -446,24 +446,20 @@ Harcamanın 0,96 USD'si Austria East bölgesinde, tamamı `rg-gozlemlenebilirlik
 
 ## 14. Yapay zekâ kullanım beyanı
 
-Bu projede **Claude (Anthropic)** yapay zekâ asistanı kullanılmıştır. Claude, Claude Code ortamında ve tarayıcı eklentisi üzerinden öğrencinin oturum açtığı Azure portalında ve GitHub hesabında çalışmıştır. Kullanım kapsamı aşağıdadır.
-
-**Claude'un yaptığı işler**
-
-- Tüm kaynak kod: üç servisin Python kodu (FastAPI web servisi, Azure Functions, Container Apps ödeme servisi) ve OpenTelemetry enstrümantasyonu.
-- Bicep altyapı kodu, KQL sorguları, kurulum, trafik üretme, ölçüm ve temizlik betikleri, GitHub Actions CI tanımı.
-- Mimari diyagram ile bu README raporunun ve maliyet analizinin yazılması.
-- Azure'a kurulum: kaynakların Cloud Shell'den oluşturulması, uyarı kuralları, Action Group ve bütçe tanımı, kurulum hatalarının giderilmesi.
-- Test ve demo trafiğinin çalıştırılması, ölçümlerin alınması ve sonuçların yorumlanması.
-- Konsol ekran görüntülerinin çoğunun alınması.
-- Commit'lerin öğrencinin GitHub hesabına gönderilmesi.
-- Demo videosu için anlatım senaryosunun hazırlanması ve kayıt sırasında gösterilecek sayfaların açılması.
+Proje, öğrencinin yönlendirmesi ve onaylarıyla, **Claude (Anthropic)** yapay zekâ asistanından yoğun biçimde yararlanılarak hazırlanmıştır.
 
 **Öğrencinin yaptığı işler**
 
-- Proje konusunun seçilmesi, ders gereksinimlerinin iletilmesi ve çalışmanın yönlendirilmesi.
-- GitHub deposunun ve Azure for Students hesabının oluşturulması. Tüm oturum açma, parola ve doğrulama adımları.
-- Deponun ve konteyner imajının herkese açık olmasına onay verilmesi.
-- Uyarı e-posta adresinin doğrulanması, uyarı e-postalarının alınıp ekran görüntülerinin çekilmesi.
-- Demo videosunun kaydedilmesi ve kendi sesiyle anlatılması.
-- Proje kodunun okunması ve öğrencinin kendisi tarafından çalıştırılıp denenmesi.
+- Proje konusunun seçilmesi, çalışmanın yönlendirilmesi ve onaylanması
+- GitHub deposunun ve Azure for Students hesabının açılması, oturum açma ve doğrulama adımları
+- Uyarı e-postalarının doğrulanması, kontrol edilmesi ve ekran görüntülerinin çekilmesi
+- Proje kodunun okunması ve denenmesi
+- Demo videosunda sistemin canlı kullanılması, kodun ve sonuçların kendi sesiyle anlatılması
+
+**Claude'un yaptığı işler**
+
+- Kaynak kod, Bicep altyapı kodu, KQL sorguları ve betikler
+- Azure'a kurulum ve uyarı kurallarının tanımlanması
+- Test, ölçüm ve konsol ekran görüntülerinin çoğu
+- Mimari diyagram, rapor ve maliyet analizi
+- Video anlatım metninin taslağı
