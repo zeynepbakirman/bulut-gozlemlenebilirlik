@@ -13,6 +13,7 @@
 | Kurulum / temizlik betikleri | [`scripts/`](scripts/) |
 | Demo video senaryosu | [`docs/demo-video-senaryosu.md`](docs/demo-video-senaryosu.md) |
 | Ekran görüntüleri | [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/) |
+| Demo videosu | [YouTube (liste dışı)](https://youtu.be/62R1kRcexmQ) |
 
 ---
 
